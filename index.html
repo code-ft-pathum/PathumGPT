@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>PathumGPT</title>
+    <style>
+        body {
+            margin: 0;
+            background: #0f172a;
+            font-family: Arial, sans-serif;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        header {
+            background: #1e293b;
+            padding: 15px;
+            text-align: center;
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        #chat {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .user {
+            color: #38bdf8;
+            margin-bottom: 10px;
+        }
+
+        .bot {
+            color: #22c55e;
+            margin-bottom: 20px;
+        }
+
+        #input-area {
+            display: flex;
+            padding: 15px;
+            background: #1e293b;
+        }
+
+        input {
+            flex: 1;
+            padding: 10px;
+            font-size: 16px;
+            border-radius: 5px;
+            border: none;
+        }
+
+        button {
+            margin-left: 10px;
+            padding: 10px 20px;
+            background: #22c55e;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #16a34a;
+        }
+    </style>
+</head>
+<body>
+
+<header>⚡ PathumGPT</header>
+
+<div id="chat"></div>
+
+<div id="input-area">
+    <input id="message" placeholder="Ask something..." />
+    <button onclick="sendMessage()">Send</button>
+</div>
+
+<script>
+
+const API_KEY = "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";
+const MODEL = "arcee-ai/trinity-large-preview:free";
+
+/* ===============================
+   🧠 YOUR PERSONAL KNOWLEDGE BASE
+   EDIT THIS WITH YOUR REAL DATA
+=================================*/
+
+const PERSONAL_DATA = `
+Name: GAP Pathum
+Location: Sri Lanka
+City: Ratnapura
+Profession: AI Developer & Tech Enthusiast
+Skills: Python, Machine Learning, Web Development, FastAPI, React
+Interests: AI, Coding Projects, Startup Building, Automation
+Goal: Build powerful AI systems and personal AI tools.
+Projects: PathumGPT, ML digit recognition, Decision tree ML project
+Personality: Ambitious, creative, tech-focused, future thinker.
+`;
+
+/* Conversation memory */
+let conversation = [
+    {
+        role: "system",
+        content: `
+You are PathumGPT.
+You are a personal AI assistant that ONLY answers questions about GAP Pathum.
+
+Rules:
+- Only answer using the personal data provided.
+- If question is unrelated to Pathum, reply:
+  "I can only answer questions about GAP Pathum."
+- Do NOT answer general knowledge questions.
+- Be confident and professional.
+- Speak like a premium AI assistant.
+
+Here is the personal information:
+${PERSONAL_DATA}
+`
+    }
+];
+
+async function sendMessage() {
+    const input = document.getElementById("message");
+    const chat = document.getElementById("chat");
+    const message = input.value.trim();
+
+    if (!message) return;
+
+    chat.innerHTML += `<div class="user"><b>You:</b> ${message}</div>`;
+    input.value = "";
+
+    const botDiv = document.createElement("div");
+    botDiv.className = "bot";
+    botDiv.innerHTML = "<b>PathumGPT:</b> ";
+    chat.appendChild(botDiv);
+
+    conversation.push({
+        role: "user",
+        content: message
+    });
+
+    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+            "Authorization": "Bearer " + API_KEY,
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            model: MODEL,
+            messages: conversation,
+            temperature: 0.3,
+            stream: true
+        })
+    });
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+
+    let fullReply = "";
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value);
+        const lines = chunk.split("\n");
+
+        for (const line of lines) {
+            if (line.startsWith("data: ")) {
+                const jsonStr = line.replace("data: ", "").trim();
+                if (jsonStr === "[DONE]") break;
+
+                try {
+                    const parsed = JSON.parse(jsonStr);
+                    const content = parsed.choices[0]?.delta?.content;
+                    if (content) {
+                        fullReply += content;
+                        botDiv.innerHTML += content;
+                        chat.scrollTop = chat.scrollHeight;
+                    }
+                } catch (e) {}
+            }
+        }
+    }
+
+    conversation.push({
+        role: "assistant",
+        content: fullReply
+    });
+}
+
+</script>
+
+</body>
+</html>
